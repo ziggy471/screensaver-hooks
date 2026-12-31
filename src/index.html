@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Screensaver Hooks</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #162032;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0284c7;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--muted);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-pill.listening { background: rgba(52, 211, 153, 0.14); color: var(--green); }
+    .status-pill.listening .status-dot { background: var(--green); }
+    .status-pill.paused { background: rgba(251, 191, 36, 0.14); color: var(--amber); }
+    .status-pill.paused .status-dot { background: var(--amber); }
+    .status-pill.error { background: rgba(248, 113, 113, 0.14); color: var(--red); }
+    .status-pill.error .status-dot { background: var(--red); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    nav.tabs {
+      display: flex;
+      gap: 4px;
+      padding: 0 20px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      color: var(--muted);
+      padding: 10px 14px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .tab-btn:hover { color: var(--text); background: transparent; }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-count {
+      margin-left: 6px;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      color: var(--muted);
+    }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .panel-desc {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .hook-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hook-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hook-card.disabled { opacity: 0.6; }
+
+    .hook-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hook-name {
+      flex: 1;
+      font-weight: 500;
+    }
+
+    .hook-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hook-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13.5px;
+    }
+
+    input.cmd-input {
+      width: 100%;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    input[type="number"] {
+      width: 72px;
+      text-align: right;
+    }
+
+    input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    button {
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button:hover { background: #293548; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.primary {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+      color: #fff;
+    }
+    button.primary:hover { background: #0369a1; }
+
+    button.icon-btn {
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+
+    button.danger { color: var(--red); }
+    button.danger:hover { background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.4); }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      color: var(--muted);
+    }
+
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 0;
+    }
+
+    .setting-row + .setting-row {
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .setting-title { display: block; font-weight: 500; }
+    .setting-desc { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-entry {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--muted);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+
+    .log-entry.success { border-left-color: var(--green); }
+    .log-entry.warn { border-left-color: var(--amber); }
+    .log-entry.error { border-left-color: var(--red); }
+    .log-entry.info { border-left-color: var(--accent); }
+
+    .log-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .log-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .log-badge {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--text);
+    }
+
+    .log-hook {
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .log-output {
+      margin: 6px 0 0;
+      padding: 8px;
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: var(--surface-alt);
+      border-top: 1px solid var(--border);
+    }
+
+    .save-status {
+      font-size: 13px;
+      color: var(--green);
+    }
+
+    .save-status.dirty {
+      color: var(--amber);
+    }
+
+    .env-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 12px;
+    }
+
+    code {
+      background: var(--bg);
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Screensaver Hooks</h1>
+      <span id="statusPill" class="status-pill">
+        <span class="status-dot"></span>
+        <span id="statusText">Loading…</span>
+      </span>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="toggleMonitorBtn">Pause</button>
+      <button type="button" id="testLockBtn">Test Lock</button>
+      <button type="button" id="testUnlockBtn">Test Unlock</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" class="tab-btn active" data-tab="lock">
+      On Lock <span id="lockCount" class="tab-count">0</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="unlock">
+      On Unlock <span id="unlockCount" class="tab-count">0</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="logs">
+      Activity Log <span id="logCount" class="tab-count">0</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="settings">
+      Settings
+    </button>
+  </nav>
+
+  <main>
+    <section id="panel-lock" class="panel active">
+      <div class="panel-header">
+        <p class="panel-desc">Shell commands executed when the screensaver activates or the screen locks.</p>
+        <button type="button" id="addLockBtn" class="primary">+ Add Lock Hook</button>
+      </div>
+      <div id="lockList" class="hook-list"></div>
+      <div class="env-hint">
+        Environment variables passed to commands: <code>SCREENSAVER_EVENT=lock</code>
+      </div>
+    </section>
+
+    <section id="panel-unlock" class="panel">
+      <div class="panel-header">
+        <p class="panel-desc">Shell commands executed when the screensaver deactivates or the screen unlocks.</p>
+        <button type="button" id="addUnlockBtn" class="primary">+ Add Unlock Hook</button>
+      </div>
+      <div id="unlockList" class="hook-list"></div>
+      <div class="env-hint">
+        Environment variables passed to commands: <code>SCREENSAVER_EVENT=unlock</code> and <code>SCREENSAVER_LOCK_DURATION</code> (seconds locked).
+      </div>
+    </section>
+
+    <section id="panel-logs" class="panel">
+      <div class="panel-header">
+        <p class="panel-desc">Recent screensaver events and command output (newest first).</p>
+        <button type="button" id="clearLogsBtn">Clear Log</button>
+      </div>
+      <div id="logList" class="log-list"></div>
+    </section>
+
+    <section id="panel-settings" class="panel">
+      <div class="section">
+        <div class="setting-row">
+          <label for="autostartCheck">
+            <span class="setting-title">Start automatically on login</span>
+            <span class="setting-desc">Creates an XDG autostart entry in <code>~/.config/autostart/screensaver-hooks.desktop</code>.</span>
+          </label>
+          <input type="checkbox" id="autostartCheck" />
+        </div>
+
+        <div class="setting-row">
+          <label for="startMinimizedCheck">
+            <span class="setting-title">Start minimized to system tray</span>
+            <span class="setting-desc">Launch quietly in the background without opening the window.</span>
+          </label>
+          <input type="checkbox" id="startMinimizedCheck" />
+        </div>
+
+        <div class="setting-row">
+          <label for="closeToTrayCheck">
+            <span class="setting-title">Close button hides to system tray</span>
+            <span class="setting-desc">Keep monitoring in the background when closing this window. Use Tray &rarr; Quit to exit.</span>
+          </label>
+          <input type="checkbox" id="closeToTrayCheck" />
+        </div>
+
+        <div class="setting-row">
+          <label for="notifyOnErrorCheck">
+            <span class="setting-title">Notify when a hook fails</span>
+            <span class="setting-desc">Show a brief auto-clearing desktop notification if a command exits non-zero or times out.</span>
+          </label>
+          <input type="checkbox" id="notifyOnErrorCheck" />
+        </div>
+
+        <div class="setting-row">
+          <label for="debounceInput">
+            <span class="setting-title">Signal debounce</span>
+            <span class="setting-desc">Ignore duplicate D-Bus screensaver signals arriving within this window.</span>
+          </label>
+          <div class="field">
+            <input type="number" id="debounceInput" min="0" max="60" step="0.5" />
+            <span>sec</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="setting-row">
+          <div>
+            <span class="setting-title">Configuration file</span>
+            <span id="configPathText" class="setting-desc"></span>
+          </div>
+          <button type="button" id="openConfigBtn">Open Folder</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div id="saveStatus" class="save-status"></div>
+    <button type="button" id="saveBtn" class="primary">Save Changes</button>
+  </footer>
+
+  <script>
+    let config = null;
+    let logs = [];
+    let isDirty = false;
+
+    const statusPill = document.getElementById('statusPill');
+    const statusText = document.getElementById('statusText');
+    const toggleMonitorBtn = document.getElementById('toggleMonitorBtn');
+    const saveStatus = document.getElementById('saveStatus');
+
+    function setDirty(dirty, msg = '') {
+      isDirty = dirty;
+      saveStatus.className = dirty ? 'save-status dirty' : 'save-status';
+      saveStatus.textContent = msg || (dirty ? 'Unsaved changes' : '');
+    }
+
+    function updateStatusUI(status) {
+      statusPill.className = `status-pill ${status.state}`;
+      statusPill.title = status.detail || '';
+      statusText.textContent =
+        status.state === 'listening' ? 'Listening' : status.state === 'error' ? 'Error' : 'Paused';
+      if (config) {
+        toggleMonitorBtn.textContent = config.monitoringEnabled ? 'Pause' : 'Resume';
+      }
+    }
+
+    function updateCounts() {
+      document.getElementById('lockCount').textContent = config ? config.onLock.length : 0;
+      document.getElementById('unlockCount').textContent = config ? config.onUnlock.length : 0;
+      document.getElementById('logCount').textContent = logs.length;
+    }
+
+    function createHookCard(type, hook, index, total) {
+      const card = document.createElement('div');
+      card.className = `hook-card${hook.enabled ? '' : ' disabled'}`;
+
+      const top = document.createElement('div');
+      top.className = 'hook-top';
+
+      const enabledCb = document.createElement('input');
+      enabledCb.type = 'checkbox';
+      enabledCb.checked = Boolean(hook.enabled);
+      enabledCb.title = 'Enable / disable hook';
+      enabledCb.addEventListener('change', () => {
+        hook.enabled = enabledCb.checked;
+        card.className = `hook-card${hook.enabled ? '' : ' disabled'}`;
+        setDirty(true);
+      });
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'hook-name';
+      nameInput.placeholder = 'Hook name (e.g. Pause music, Turn off desk lamp)';
+      nameInput.value = hook.name || '';
+      nameInput.addEventListener('input', () => {
+        hook.name = nameInput.value;
+        setDirty(true);
+      });
+
+      const controls = document.createElement('div');
+      controls.className = 'hook-controls';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'icon-btn';
+      upBtn.textContent = '↑';
+      upBtn.title = 'Move up';
+      upBtn.disabled = index === 0;
+      upBtn.addEventListener('click', () => moveHook(type, index, -1));
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'icon-btn';
+      downBtn.textContent = '↓';
+      downBtn.title = 'Move down';
+      downBtn.disabled = index === total - 1;
+      downBtn.addEventListener('click', () => moveHook(type, index, 1));
+
+      const runBtn = document.createElement('button');
+      runBtn.type = 'button';
+      runBtn.className = 'icon-btn';
+      runBtn.textContent = 'Run';
+      runBtn.title = 'Test this command now';
+      runBtn.addEventListener('click', () => {
+        window.api.testSingleHook(type, hook);
+        switchTab('logs');
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'icon-btn danger';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', () => {
+        const list = type === 'lock' ? config.onLock : config.onUnlock;
+        list.splice(index, 1);
+        setDirty(true);
+        renderHooks();
+      });
+
+      controls.append(upBtn, downBtn, runBtn, delBtn);
+      top.append(enabledCb, nameInput, controls);
+
+      const cmdInput = document.createElement('input');
+      cmdInput.type = 'text';
+      cmdInput.className = 'cmd-input';
+      cmdInput.placeholder = 'Shell command (e.g. playerctl --all-players pause)';
+      cmdInput.value = hook.command || '';
+      cmdInput.addEventListener('input', () => {
+        hook.command = cmdInput.value;
+        setDirty(true);
+      });
+
+      const meta = document.createElement('div');
+      meta.className = 'hook-meta';
+
+      meta.appendChild(
+        createNumberField('Delay (s)', hook.delaySeconds ?? 0, 0, 3600, 0.5, (v) => {
+          hook.delaySeconds = v;
+          setDirty(true);
+        })
+      );
+
+      if (type === 'unlock') {
+        meta.appendChild(
+          createNumberField('Min lock (s)', hook.minLockSeconds ?? 0, 0, 86400, 1, (v) => {
+            hook.minLockSeconds = v;
+            setDirty(true);
+          })
+        );
+      }
+
+      meta.appendChild(
+        createNumberField('Timeout (s)', hook.timeoutSeconds ?? 30, 1, 3600, 1, (v) => {
+          hook.timeoutSeconds = v;
+          setDirty(true);
+        })
+      );
+
+      card.append(top, cmdInput, meta);
+      return card;
+    }
+
+    function createNumberField(labelText, value, min, max, step, onChange) {
+      const wrap = document.createElement('label');
+      wrap.className = 'field';
+      const span = document.createElement('span');
+      span.textContent = labelText;
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.min = min;
+      input.max = max;
+      input.step = step;
+      input.value = value;
+      input.addEventListener('input', () => onChange(Number(input.value)));
+      wrap.append(span, input);
+      return wrap;
+    }
+
+    function moveHook(type, index, delta) {
+      const list = type === 'lock' ? config.onLock : config.onUnlock;
+      const target = index + delta;
+      if (target < 0 || target >= list.length) return;
+      [list[index], list[target]] = [list[target], list[index]];
+      setDirty(true);
+      renderHooks();
+    }
+
+    function renderHooks() {
+      for (const [type, elId, list] of [
+        ['lock', 'lockList', config.onLock],
+        ['unlock', 'unlockList', config.onUnlock]
+      ]) {
+        const container = document.getElementById(elId);
+        container.textContent = '';
+        if (list.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = `No ${type} hooks configured yet. Click "+ Add ${type === 'lock' ? 'Lock' : 'Unlock'} Hook" to create one.`;
+          container.appendChild(empty);
+        } else {
+          list.forEach((hook, i) => {
+            container.appendChild(createHookCard(type, hook, i, list.length));
+          });
+        }
+      }
+      updateCounts();
+    }
+
+    function renderSettings(autostart, configPath) {
+      document.getElementById('autostartCheck').checked = Boolean(autostart);
+      document.getElementById('startMinimizedCheck').checked = Boolean(config.startMinimized);
+      document.getElementById('closeToTrayCheck').checked = Boolean(config.closeToTray);
+      document.getElementById('notifyOnErrorCheck').checked = Boolean(config.notifyOnError);
+      document.getElementById('debounceInput').value = config.debounceSeconds ?? 1;
+      document.getElementById('configPathText').textContent = configPath || '';
+    }
+
+    function renderLogs() {
+      const container = document.getElementById('logList');
+      container.textContent = '';
+      if (logs.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-state';
+        empty.textContent = 'No activity yet. Lock your screen or click Test Lock / Test Unlock.';
+        container.appendChild(empty);
+      } else {
+        for (const entry of logs) {
+          const div = document.createElement('div');
+          div.className = `log-entry ${entry.level || 'info'}`;
+
+          const top = document.createElement('div');
+          top.className = 'log-top';
+
+          const timeEl = document.createElement('span');
+          timeEl.className = 'log-time';
+          timeEl.textContent = new Date(entry.timestamp).toLocaleTimeString();
+
+          const badge = document.createElement('span');
+          badge.className = 'log-badge';
+          badge.textContent = entry.event || 'system';
+
+          top.append(timeEl, badge);
+
+          if (entry.hookName) {
+            const nameEl = document.createElement('span');
+            nameEl.className = 'log-hook';
+            nameEl.textContent = entry.hookName;
+            top.appendChild(nameEl);
+          }
+
+          const msgEl = document.createElement('div');
+          msgEl.textContent = entry.message;
+
+          div.append(top, msgEl);
+
+          if (entry.output) {
+            const pre = document.createElement('pre');
+            pre.className = 'log-output';
+            pre.textContent = entry.output;
+            div.appendChild(pre);
+          }
+
+          container.appendChild(div);
+        }
+      }
+      updateCounts();
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.panel').forEach((panel) => {
+        panel.classList.toggle('active', panel.id === `panel-${tabName}`);
+      });
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('addLockBtn').addEventListener('click', () => {
+      config.onLock.push({
+        id: `lock-${Date.now()}`,
+        name: '',
+        command: '',
+        enabled: true,
+        delaySeconds: 0,
+        timeoutSeconds: 30
+      });
+      setDirty(true);
+      renderHooks();
+    });
+
+    document.getElementById('addUnlockBtn').addEventListener('click', () => {
+      config.onUnlock.push({
+        id: `unlock-${Date.now()}`,
+        name: '',
+        command: '',
+        enabled: true,
+        delaySeconds: 0,
+        minLockSeconds: 0,
+        timeoutSeconds: 30
+      });
+      setDirty(true);
+      renderHooks();
+    });
+
+    document.getElementById('autostartCheck').addEventListener('change', async (e) => {
+      const enabled = await window.api.setAutostart(e.target.checked);
+      e.target.checked = enabled;
+      saveStatus.className = 'save-status';
+      saveStatus.textContent = enabled ? 'Autostart enabled.' : 'Autostart disabled.';
+    });
+
+    for (const [id, key, isNum] of [
+      ['startMinimizedCheck', 'startMinimized', false],
+      ['closeToTrayCheck', 'closeToTray', false],
+      ['notifyOnErrorCheck', 'notifyOnError', false],
+      ['debounceInput', 'debounceSeconds', true]
+    ]) {
+      const el = document.getElementById(id);
+      el.addEventListener(isNum ? 'input' : 'change', () => {
+        config[key] = isNum ? Number(el.value) : el.checked;
+        setDirty(true);
+      });
+    }
+
+    document.getElementById('saveBtn').addEventListener('click', async () => {
+      const res = await window.api.saveConfig(config);
+      config = res.config;
+      renderHooks();
+      renderSettings(res.autostart, res.configPath);
+      setDirty(false, 'Saved.');
+      setTimeout(() => {
+        if (!isDirty) saveStatus.textContent = '';
+      }, 2500);
+    });
+
+    toggleMonitorBtn.addEventListener('click', async () => {
+      const res = await window.api.toggleMonitoring();
+      config.monitoringEnabled = res.config.monitoringEnabled;
+      updateStatusUI(res.monitorStatus);
+    });
+
+    document.getElementById('testLockBtn').addEventListener('click', async () => {
+      if (isDirty) {
+        const res = await window.api.saveConfig(config);
+        config = res.config;
+        setDirty(false, 'Saved & running test…');
+      }
+      await window.api.testEvent('lock');
+      switchTab('logs');
+    });
+
+    document.getElementById('testUnlockBtn').addEventListener('click', async () => {
+      if (isDirty) {
+        const res = await window.api.saveConfig(config);
+        config = res.config;
+        setDirty(false, 'Saved & running test…');
+      }
+      await window.api.testEvent('unlock');
+      switchTab('logs');
+    });
+
+    document.getElementById('clearLogsBtn').addEventListener('click', async () => {
+      logs = await window.api.clearLogs();
+      renderLogs();
+    });
+
+    document.getElementById('openConfigBtn').addEventListener('click', () => {
+      window.api.openConfigFolder();
+    });
+
+    window.api.onLogEntry((entry) => {
+      logs.unshift(entry);
+      if (logs.length > 200) logs.length = 200;
+      renderLogs();
+    });
+
+    window.api.onMonitorStatus((status) => {
+      updateStatusUI(status);
+    });
+
+    window.api.onConfigUpdated((data) => {
+      config = data.config;
+      renderHooks();
+      renderSettings(data.autostart, data.configPath);
+      toggleMonitorBtn.textContent = config.monitoringEnabled ? 'Pause' : 'Resume';
+    });
+
+    window.api.init().then((data) => {
+      config = data.config;
+      logs = data.logs || [];
+      renderHooks();
+      renderSettings(data.autostart, data.configPath);
+      renderLogs();
+      updateStatusUI(data.monitorStatus);
+    });
+  </script>
+</body>
+</html>

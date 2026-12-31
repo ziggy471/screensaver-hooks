@@ -1,0 +1,67 @@
+{
+  "name": "screensaver-hooks",
+  "productName": "Screensaver Hooks",
+  "desktopName": "screensaver-hooks.desktop",
+  "version": "1.0.0",
+  "description": "Linux desktop utility that watches the D-Bus screensaver signal and runs custom commands on lock and unlock.",
+  "homepage": "https://github.com/ziggy471/screensaver-hooks",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ziggy471/screensaver-hooks.git"
+  },
+  "author": {
+    "name": "Dave",
+    "email": "ziggy471@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --linux",
+    "build:appimage": "electron-builder --linux AppImage",
+    "build:deb": "electron-builder --linux deb",
+    "build:rpm": "electron-builder --linux rpm"
+  },
+  "dependencies": {
+    "electron-window-state": "^5.0.3"
+  },
+  "devDependencies": {
+    "electron": "^29.1.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.github.screensaver-hooks",
+    "productName": "Screensaver Hooks",
+    "artifactName": "${name}-${version}-${arch}.${ext}",
+    "publish": null,
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "icon": "assets/icon.png",
+      "executableName": "screensaver-hooks",
+      "syncDesktopName": true,
+      "category": "Utility;",
+      "desktop": {
+        "entry": {
+          "Name": "Screensaver Hooks",
+          "Comment": "Run custom commands when the Linux screensaver locks or unlocks",
+          "StartupWMClass": "screensaver-hooks"
+        }
+      },
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ]
+    },
+    "rpm": {
+      "depends": [
+        "libnotify",
+        "libXScrnSaver"
+      ]
+    }
+  }
+}
